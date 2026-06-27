@@ -1,0 +1,108 @@
+version: "3.8"
+
+services:
+  emqx:
+    image: emqx/emqx:latest
+    container_name: emqx
+    ports:
+      - "1883:1883"
+      - "8083:8083"
+      - "8084:8084"
+      - "18083:18083"
+    environment:
+      EMQX_NAME: emqx
+      EMQX_HOST: emqx
+      EMQX_AUTHORIZATION__NO_MATCH: allow
+    volumes:
+      - emqx_data:/opt/emqx/data
+      - emqx_log:/opt/emqx/log
+    healthcheck:
+      test: ["CMD", "emqx", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  influxdb:
+    image: influxdb:latest
+    container_name: influxdb
+    ports:
+      - "8086:8086"
+    environment:
+      DOCKER_INFLUXDB_INIT_MODE: setup
+      DOCKER_INFLUXDB_INIT_USERNAME: admin
+      DOCKER_INFLUXDB_INIT_PASSWORD: admin123
+      DOCKER_INFLUXDB_INIT_ORG: iot
+      DOCKER_INFLUXDB_INIT_BUCKET: iot-data
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: my-secret-token
+    volumes:
+      - influxdb_data:/var/lib/influxdb2
+
+  node-red:
+    image: nodered/node-red:latest
+    container_name: node-red
+    ports:
+      - "1880:1880"
+    volumes:
+      - node_red_data:/data
+      - ./flows.json:/data/flows.json
+    depends_on:
+      - emqx
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: iot_pipeline
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  subscriber:
+    build:
+      context: ./subscriber
+    container_name: subscriber
+    environment:
+      MQTT_HOST: emqx
+      MQTT_PORT: 1883
+      INFLUX_URL: http://influxdb:8086
+      INFLUX_TOKEN: my-secret-token
+      INFLUX_ORG: iot
+      INFLUX_BUCKET: iot-data
+    depends_on:
+      - emqx
+      - influxdb
+    restart: unless-stopped
+
+  dashboard:
+    build:
+      context: ./dashboard
+    container_name: dashboard
+    ports:
+      - "3000:3000"
+    environment:
+      RAILS_ENV: production
+      RAILS_MASTER_KEY: ${RAILS_MASTER_KEY}
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_NAME: iot_pipeline
+      INFLUX_URL: http://influxdb:8086
+      INFLUX_TOKEN: my-secret-token
+      INFLUX_ORG: iot
+      INFLUX_BUCKET: iot-data
+    depends_on:
+      - postgres
+      - influxdb
+
+volumes:
+  emqx_data:
+  emqx_log:
+  influxdb_data:
+  node_red_data:
+  postgres_data:
+    

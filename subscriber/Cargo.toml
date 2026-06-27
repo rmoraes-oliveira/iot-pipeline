@@ -1,0 +1,13 @@
+[package]
+name = "subscriber-rust"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+dotenvy = "0.15"
+futures = "0.3"
+influxdb2 = "0.5"
+rumqttc = "0.24"
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.150"
+tokio = { version = "1.52.3", features = ["full"] }

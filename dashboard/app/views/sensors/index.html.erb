@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Sensor Dashboard</title>
+  <%= javascript_include_tag "Chart.bundle", "data-turbo-track": "reload" %>
+  <%= javascript_include_tag "chartkick", "data-turbo-track": "reload" %>
+  <style>
+    body { font-family: sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 24px; }
+    h1 { font-size: 1.5rem; margin-bottom: 8px; }
+    .filters { margin-bottom: 32px; display: flex; gap: 12px; align-items: center; }
+    select { padding: 6px 12px; border-radius: 6px; border: 1px solid #334155; background: #1e293b; color: #e2e8f0; cursor: pointer; }
+    .chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(560px, 1fr)); gap: 24px; }
+    .card { background: #1e293b; border-radius: 12px; padding: 20px; }
+    .card h2 { font-size: 0.85rem; margin: 0 0 16px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.08em; }
+    .empty { color: #64748b; text-align: center; margin-top: 80px; }
+  </style>
+</head>
+<body>
+  <h1>IoT Sensor Dashboard</h1>
+
+  <div class="filters">
+    <%= form_tag sensors_path, method: :get do %>
+      <%= select_tag :range, options_for_select([["-15m", "-15m"], ["-1h", "-1h"], ["-6h", "-6h"], ["-24h", "-24h"]], params[:range] || "-1h"), onchange: "this.form.submit()" %>
+    <% end %>
+    <span style="color:#64748b"><%= @collectors.size %> readings</span>
+  </div>
+
+  <% if @by_measurement.empty? %>
+    <p class="empty">No data in the selected range.</p>
+  <% else %>
+    <div class="chart-grid">
+      <% @by_measurement.each do |measurement, by_client| %>
+        <div class="card">
+          <h2><%= measurement %></h2>
+          <%= area_chart by_client,
+                height: "220px",
+                colors: ["#38bdf8", "#34d399", "#f59e0b", "#a78bfa"],
+                library: {
+                  scales: {
+                    x: { ticks: { color: "#94a3b8" } },
+                    y: { ticks: { color: "#94a3b8" } }
+                  },
+                  plugins: {
+                    legend: { labels: { color: "#94a3b8" } }
+                  },
+                  elements: { line: { tension: 0.4 } }
+                } %>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+</body>
+</html>
